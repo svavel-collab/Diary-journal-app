@@ -1,123 +1,212 @@
 'use strict';
 
-function showStatus(text, showSpinner = true) {
-    document.getElementById('status-text').textContent = text;
-    document.getElementById('status-spinner').style.display = showSpinner ? 'block' : 'none';
-    document.getElementById('status-modal').classList.remove('hidden');
-}
-
-function hideStatus() {
-    document.getElementById('status-modal').classList.add('hidden');
-}
-
-// EXPORT JSON (Journal_ååmmdd.json)
-document.getElementById('export-btn').addEventListener('click', async () => {
-    try {
-        const db = window.db;
-        if (!db) { alert('Databasen är inte redo.'); return; }
-
-        showStatus('Exporterar data...', true);
-
-        const backupData = {
-            posts: await db.posts.toArray(),
-            plans: await db.plans.toArray(),
-            notes: await db.notes.toArray(),
-            sober: await db.sober.toArray(),
-            exportDate: new Date().toISOString()
-        };
-
-        const jsonString = JSON.stringify(backupData, null, 2);
-        const blob = new Blob([jsonString], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-
-        const now = new Date();
-        const year = String(now.getFullYear()).slice(-2);
-        const month = String(now.getMonth() + 1).padStart(2, '0');
-        const day = String(now.getDate()).padStart(2, '0');
-        const fileName = `Journal_${year}${month}${day}.json`;
-
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-
-        setTimeout(() => {
-            hideStatus();
-            alert('Export klar!');
-        }, 600);
-    } catch (err) {
-        hideStatus();
-        console.error('Exportfel:', err);
-        alert('Kunde inte exportera data.');
-    }
-});
-
-// IMPORT JSON
-document.getElementById('import-btn').addEventListener('click', () => {
-    document.getElementById('import-file').click();
-});
-
-document.getElementById('import-file').addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    if (!confirm('Detta ersätter eller fyller på din nuvarande databas. Vill du fortsätta?')) {
-        e.target.value = '';
-        return;
+(function () {
+    function showStatus(text, showSpinner = true) {
+        const statusText = document.getElementById('status-text');
+        const statusSpinner = document.getElementById('status-spinner');
+        const statusModal = document.getElementById('status-modal');
+        if (statusText) statusText.textContent = text;
+        if (statusSpinner) statusSpinner.style.display = showSpinner ? 'block' : 'none';
+        if (statusModal) statusModal.classList.remove('hidden');
     }
 
-    showStatus('Läser in och importerar fil...', true);
+    function hideStatus() {
+        const statusModal = document.getElementById('status-modal');
+        if (statusModal) statusModal.classList.add('hidden');
+    }
 
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-        try {
-            const db = window.db;
-            if (!db) throw new Error("Databasen hittades inte.");
+    async function compressDataUrl(src, maxSize = 450, quality = 0.45) {
+        return new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+                let { width, height } = img;
+                if (width > maxSize || height > maxSize) {
+                    if (width > height) {
+                        height = Math.round((height * maxSize) / width);
+                        width = maxSize;
+                    } else {
+                        width = Math.round((width * maxSize) / height);
+                        height = maxSize;
+                    }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+                resolve(canvas.toDataURL('image/jpeg', quality));
+            };
+            img.onerror = () => resolve(src);
+            img.src = src;
+        });
+    }
 
-            let content = event.target.result;
-            if (content.charCodeAt(0) === 0xFEFF) content = content.slice(1);
+    function initSettings() {
+        const settingsModal = document.getElementById('settings-modal');
+        const settingsBtn = document.getElementById('settings-btn');
+        const closeSettings = document.getElementById('close-settings');
+        const compressBtn = document.getElementById('compress-images-btn');
+        const exportBtn = document.getElementById('export-btn');
+        const importBtn = document.getElementById('import-btn');
+        const importFile = document.getElementById('import-file');
 
-            const data = JSON.parse(content);
-
-            await db.transaction('rw', db.posts, db.plans, db.notes, db.sober, async () => {
-                if (data.posts && Array.isArray(data.posts)) await db.posts.bulkPut(data.posts);
-                if (data.plans && Array.isArray(data.plans)) await db.plans.bulkPut(data.plans);
-                if (data.notes && Array.isArray(data.notes)) await db.notes.bulkPut(data.notes);
-                if (data.sober && Array.isArray(data.sober)) await db.sober.bulkPut(data.sober);
-            });
-
-            setTimeout(() => {
-                hideStatus();
-                alert('Importen lyckades!');
-                location.reload();
-            }, 800);
-        } catch (err) {
-            hideStatus();
-            console.error('Importfel:', err);
-            alert(`Kunde inte läsa filen: ${err.message}`);
+        if (settingsBtn && settingsModal) {
+            settingsBtn.onclick = () => settingsModal.classList.remove('hidden');
         }
-    };
 
-    reader.onerror = () => {
-        hideStatus();
-        alert('Kunde inte läsa filen från enheten.');
-    };
+        if (closeSettings && settingsModal) {
+            closeSettings.onclick = () => settingsModal.classList.add('hidden');
+        }
 
-    reader.readAsText(file, 'UTF-8');
-});
+        if (settingsModal) {
+            settingsModal.onclick = (e) => {
+                if (e.target === settingsModal) settingsModal.classList.add('hidden');
+            };
+        }
 
-// INSTÄLLNINGAR MODAL
-const settingsModal = document.getElementById('settings-modal');
-const settingsBtn = document.getElementById('settings-btn');
-const closeSettings = document.getElementById('close-settings');
+        if (compressBtn) {
+            compressBtn.onclick = async () => {
+                if (!window.db || !db.posts) {
+                    alert('Databasen är inte redo.');
+                    return;
+                }
+                if (!confirm('Komprimera alla sparade inläggsbilder till max 450px och 0.45 kvalitet?')) return;
 
-if (settingsModal && settingsBtn) {
-    settingsBtn.addEventListener('click', () => settingsModal.classList.remove('hidden'));
-    closeSettings.addEventListener('click', () => settingsModal.classList.add('hidden'));
-    settingsModal.addEventListener('click', (e) => {
-        if (e.target === settingsModal) settingsModal.classList.add('hidden');
-    });
-}
+                try {
+                    window.setGitHubStatus?.('saving');
+                    showStatus('Komprimerar bilder...', true);
+                    const allPosts = await db.posts.toArray();
+                    let updatedCount = 0;
+
+                    for (const post of allPosts) {
+                        if (Array.isArray(post.images) && post.images.length > 0) {
+                            const newImgs = [];
+                            for (const imgSrc of post.images) {
+                                newImgs.push(await compressDataUrl(imgSrc, 450, 0.45));
+                            }
+                            post.images = newImgs;
+                            await db.posts.put(post);
+                            updatedCount++;
+                        }
+                    }
+
+                    if (typeof refreshPosts === 'function') await refreshPosts();
+                    window.finishGitHubSaveStatus?.(450);
+                    hideStatus();
+                    alert(`Klart! Uppdaterade bilder i ${updatedCount} inlägg.`);
+                } catch (err) {
+                    hideStatus();
+                    window.setGitHubStatus?.('ready');
+                    console.error('Komprimeringsfel:', err);
+                    alert('Kunde inte komprimera bilderna.');
+                }
+            };
+        }
+
+        if (exportBtn) {
+            exportBtn.onclick = async () => {
+                try {
+                    if (!window.db) {
+                        alert('Databasen är inte redo.');
+                        return;
+                    }
+
+                    showStatus('Exporterar data...', true);
+
+                    const backupData = {
+                        posts: await db.posts.toArray(),
+                        plans: await db.plans.toArray(),
+                        notes: await db.notes.toArray(),
+                        sober: await db.sober.toArray(),
+                        exportDate: new Date().toISOString()
+                    };
+
+                    const jsonString = JSON.stringify(backupData, null, 2);
+                    const blob = new Blob([jsonString], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+
+                    const now = new Date();
+                    const year = String(now.getFullYear()).slice(-2);
+                    const month = String(now.getMonth() + 1).padStart(2, '0');
+                    const day = String(now.getDate()).padStart(2, '0');
+                    const fileName = `Journal_${year}${month}${day}.json`;
+
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    URL.revokeObjectURL(url);
+
+                    setTimeout(() => {
+                        hideStatus();
+                        alert('Export klar!');
+                    }, 600);
+                } catch (err) {
+                    hideStatus();
+                    console.error('Exportfel:', err);
+                    alert('Kunde inte exportera data.');
+                }
+            };
+        }
+
+        if (importBtn && importFile) {
+            importBtn.onclick = () => importFile.click();
+
+            importFile.onchange = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                if (!confirm('Detta ersätter eller fyller på din nuvarande databas. Vill du fortsätta?')) {
+                    e.target.value = '';
+                    return;
+                }
+
+                showStatus('Läser in och importerar fil...', true);
+
+                const reader = new FileReader();
+                reader.onload = async (event) => {
+                    try {
+                        if (!window.db) throw new Error('Databasen hittades inte.');
+
+                        let content = event.target.result;
+                        if (content.charCodeAt(0) === 0xFEFF) content = content.slice(1);
+
+                        const data = JSON.parse(content);
+
+                        await db.transaction('rw', db.posts, db.plans, db.notes, db.sober, async () => {
+                            if (Array.isArray(data.posts)) await db.posts.bulkPut(data.posts);
+                            if (Array.isArray(data.plans)) await db.plans.bulkPut(data.plans);
+                            if (Array.isArray(data.notes)) await db.notes.bulkPut(data.notes);
+                            if (Array.isArray(data.sober)) await db.sober.bulkPut(data.sober);
+                        });
+
+                        setTimeout(() => {
+                            hideStatus();
+                            alert('Importen lyckades!');
+                            location.reload();
+                        }, 800);
+                    } catch (err) {
+                        hideStatus();
+                        console.error('Importfel:', err);
+                        alert(`Kunde inte läsa filen: ${err.message}`);
+                    }
+                };
+
+                reader.onerror = () => {
+                    hideStatus();
+                    alert('Kunde inte läsa filen från enheten.');
+                };
+
+                reader.readAsText(file, 'UTF-8');
+            };
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initSettings);
+    } else {
+        initSettings();
+    }
+})();

@@ -27,7 +27,6 @@ function updateHeaderDate() {
     }
 }
 
-// Bildkomprimering (max 600px, JPEG 0.6)
 function compressImage(file) {
     return new Promise((resolve) => {
         const reader = new FileReader();
@@ -37,7 +36,7 @@ function compressImage(file) {
                 const canvas = document.createElement('canvas');
                 let width = img.width;
                 let height = img.height;
-                const maxDim = 600;
+                const maxDim = 540;
 
                 if (width > height && width > maxDim) {
                     height = Math.round((height * maxDim) / width);
@@ -51,7 +50,16 @@ function compressImage(file) {
                 canvas.height = height;
                 const ctx = canvas.getContext('2d');
                 ctx.drawImage(img, 0, 0, width, height);
-                resolve(canvas.toDataURL('image/jpeg', 0.6));
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.45);
+                const beforeMb = (file.size / (1024 * 1024)).toFixed(2);
+                const base64Len = dataUrl.split(',')[1]?.length || 0;
+                const afterBytes = Math.round((base64Len * 3) / 4);
+                const afterMb = (afterBytes / (1024 * 1024)).toFixed(2);
+                const infoEl = document.getElementById('image-compression-info');
+                const msg = `${file.name}: ${beforeMb} MB -> ${afterMb} MB`;
+                if (infoEl) infoEl.textContent = msg;
+                console.log(msg);
+                resolve(dataUrl);
             };
             img.src = event.target.result;
         };

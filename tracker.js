@@ -3,6 +3,13 @@
 let soberItems = [];
 let currentModalSoberId = null;
 
+function toLocalIso(dateInput) {
+    const d = dateInput ? new Date(dateInput) : new Date();
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     setDefaultSoberDateTime();
     try {
@@ -14,11 +21,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 function setDefaultSoberDateTime() {
-    const now = new Date();
-    const pad = n => String(n).padStart(2, '0');
-    const localIso = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
     const el = document.getElementById('sober-start');
-    if (el) el.value = localIso;
+    if (el) el.value = toLocalIso(new Date());
 }
 
 function setupSoberEvents() {
@@ -43,11 +47,13 @@ function setupSoberEvents() {
             if (!newStart || !currentModalSoberId) return;
             const item = soberItems.find(i => i.id === currentModalSoberId);
             if (item) {
+                window.setGitHubStatus?.('saving');
                 item.startDate = newStart;
                 await db.sober.put(item);
                 soberItems = await db.sober.toArray();
                 document.getElementById('sober-modal').classList.add('hidden');
                 renderSober();
+                window.finishGitHubSaveStatus?.(450);
             }
         };
     }
@@ -56,10 +62,12 @@ function setupSoberEvents() {
     if (deleteBtn) {
         deleteBtn.onclick = async () => {
             if (currentModalSoberId && confirm('Radera denna spårning?')) {
+                window.setGitHubStatus?.('saving');
                 await db.sober.delete(currentModalSoberId);
                 soberItems = await db.sober.toArray();
                 document.getElementById('sober-modal').classList.add('hidden');
                 renderSober();
+                window.finishGitHubSaveStatus?.(450);
             }
         };
     }
@@ -73,12 +81,14 @@ async function handleSaveSober(e) {
 
     if (!name || !startDate) return alert('Fyll i alla fält.');
 
+    window.setGitHubStatus?.('saving');
     await db.sober.put({ id, name, startDate });
     soberItems = await db.sober.toArray();
 
     document.getElementById('sober-form-section').classList.add('hidden');
     resetSoberForm();
     renderSober();
+    window.finishGitHubSaveStatus?.(450);
 }
 
 function resetSoberForm() {
@@ -90,18 +100,10 @@ function resetSoberForm() {
 }
 
 function getBadgeInfo(days) {
-    if (days >= 30) return { text: '🌳 Träd (1 månad+)', color: 'rgba(34, 197, 94, 0.15)', border: 'rgba(34, 197, 94, 0.35)', textColor: '#4ade80' };
-    if (days >= 14) return { text: '🪴 Större planta (2 veckor)', color: 'rgba(52, 211, 153, 0.15)', border: 'rgba(52, 211, 153, 0.35)', textColor: '#34d399' };
-    if (days >= 7) return { text: '🪴 Planta (1 vecka)', color: 'rgba(74, 222, 128, 0.15)', border: 'rgba(74, 222, 128, 0.35)', textColor: '#86efac' };
-    
-    if (days === 6) return { text: '🌿 Grodd (dag 6)', color: 'rgba(192, 132, 252, 0.15)', border: 'rgba(192, 132, 252, 0.3)', textColor: '#c084fc' };
-    if (days === 5) return { text: '🌿 Grodd (dag 5)', color: 'rgba(192, 132, 252, 0.15)', border: 'rgba(192, 132, 252, 0.3)', textColor: '#c084fc' };
-    if (days === 4) return { text: '🌿 Grodd (dag 4)', color: 'rgba(192, 132, 252, 0.15)', border: 'rgba(192, 132, 252, 0.3)', textColor: '#c084fc' };
-    if (days === 3) return { text: '🌿 Grodd (dag 3)', color: 'rgba(192, 132, 252, 0.15)', border: 'rgba(192, 132, 252, 0.3)', textColor: '#c084fc' };
-    if (days === 2) return { text: '🌱 Grodd (dag 2)', color: 'rgba(192, 132, 252, 0.15)', border: 'rgba(192, 132, 252, 0.3)', textColor: '#c084fc' };
-    if (days === 1) return { text: '🌱 Liten grodd (dag 1)', color: 'rgba(192, 132, 252, 0.15)', border: 'rgba(192, 132, 252, 0.3)', textColor: '#c084fc' };
-    
-    return { text: '🌰 Frö (dag 0)', color: 'rgba(168, 162, 158, 0.15)', border: 'rgba(168, 162, 158, 0.3)', textColor: '#a8a29e' };
+    if (days >= 30) return { text: '🏆 Milstolpe (30d+)', color: 'rgba(234, 179, 8, 0.15)', border: 'rgba(234, 179, 8, 0.35)', textColor: '#facc15' };
+    if (days >= 7) return { text: '⭐ Över 1 vecka', color: 'rgba(52, 211, 153, 0.15)', border: 'rgba(52, 211, 153, 0.35)', textColor: '#34d399' };
+    if (days >= 1) return { text: '🔥 På gång', color: 'rgba(248, 113, 113, 0.15)', border: 'rgba(248, 113, 113, 0.35)', textColor: '#f87171' };
+    return { text: '🌱 Startad', color: 'rgba(192, 132, 252, 0.15)', border: 'rgba(192, 132, 252, 0.3)', textColor: 'var(--accent-secondary)' };
 }
 
 function renderSober() {
@@ -117,7 +119,9 @@ function renderSober() {
     const now = new Date().getTime();
 
     soberItems.forEach(item => {
-        const start = new Date(item.startDate).getTime();
+        const dateObj = new Date(item.startDate);
+        const validDate = !Number.isNaN(dateObj.getTime());
+        const start = validDate ? dateObj.getTime() : now;
         const diff = now - start;
 
         let days = 0;
@@ -131,10 +135,8 @@ function renderSober() {
         }
 
         const badge = getBadgeInfo(days);
-
-        const dateObj = new Date(item.startDate);
-        const dayNum = dateObj.getDate();
-        const monStr = dateObj.toLocaleString('sv-SE', { month: 'short' }).replace('.', '');
+        const dayNum = validDate ? dateObj.getDate() : '--';
+        const monStr = validDate ? dateObj.toLocaleString('sv-SE', { month: 'short' }).replace('.', '') : '';
 
         const card = document.createElement('div');
         card.className = 'sober-card';
@@ -167,19 +169,17 @@ window.editSober = id => {
 
 window.deleteSoberDirect = async function(id) {
     if (confirm('Radera denna spårning?')) {
+        window.setGitHubStatus?.('saving');
         await db.sober.delete(id);
         soberItems = await db.sober.toArray();
         renderSober();
+        window.finishGitHubSaveStatus?.(450);
     }
 };
 
 function openSoberModal(item) {
     currentModalSoberId = item.id;
-    const now = new Date();
-    const pad = n => String(n).padStart(2, '0');
-    const localIso = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
-    
-    document.getElementById('edit-sober-start').value = localIso;
+    document.getElementById('edit-sober-start').value = toLocalIso(item.startDate) || toLocalIso(new Date());
     document.getElementById('sober-modal').classList.remove('hidden');
 }
 
