@@ -183,9 +183,11 @@
         <h2 class="settings-title">Inställningar &amp; Data</h2>
         <p class="settings-subtitle">Exportera eller importera din säkerhetskopia.</p>
         <div class="settings-actions">
+            <button type="button" id="compress-images-btn" class="btn-dark-outline">Komprimera alla bilder</button>
             <button type="button" id="export-btn" class="btn-purple">Exportera JSON</button>
             <button type="button" id="import-btn" class="btn-dark-outline">Importera JSON</button>
             <button type="button" id="close-settings" class="btn-dark-outline">Stäng</button>
+            <p id="compress-result-info" class="settings-subtitle" style="margin-top:6px;margin-bottom:0;text-align:center;"></p>
         </div>
         <input type="file" id="import-file" accept=".json" class="hidden">
     </div>

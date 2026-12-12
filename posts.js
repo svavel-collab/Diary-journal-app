@@ -129,13 +129,22 @@ async function handleSavePost(e) {
 
     if (!title || !date || !content) return alert('Fyll i alla obligatoriska fält.');
 
-    await db.posts.put({ id, title, date, tags, content, images: [...currentImages] });
-    posts = await db.posts.toArray();
-    sortPosts();
+    window.setGitHubStatus?.('saving');
 
-    document.getElementById('form-section').classList.add('hidden');
-    resetJournalForm();
-    renderPosts();
+    try {
+        await db.posts.put({ id, title, date, tags, content, images: [...currentImages] });
+        posts = await db.posts.toArray();
+        sortPosts();
+
+        document.getElementById('form-section').classList.add('hidden');
+        resetJournalForm();
+        renderPosts();
+        window.finishGitHubSaveStatus?.(450);
+    } catch (err) {
+        console.error('Kunde inte spara inlägg:', err);
+        window.setGitHubStatus?.('ready');
+        alert('Kunde inte spara inlägget.');
+    }
 }
 
 function resetJournalForm() {

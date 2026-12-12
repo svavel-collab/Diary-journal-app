@@ -15,6 +15,21 @@
         if (statusModal) statusModal.classList.add('hidden');
     }
 
+    function estimateBytesFromDataUrl(src) {
+        if (!src || typeof src !== 'string') return 0;
+        const commaIdx = src.indexOf(',');
+        const base64 = commaIdx >= 0 ? src.slice(commaIdx + 1) : src;
+        if (!base64) return 0;
+        const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+        return Math.max(0, Math.floor((base64.length * 3) / 4) - padding);
+    }
+
+    function formatMb(bytes) {
+        const mb = bytes / (1024 * 1024);
+        if (mb >= 1) return `${mb.toFixed(2)} MB`;
+        return `${(bytes / 1024).toFixed(0)} KB`;
+    }
+
     async function compressDataUrl(src, maxSize = 450, quality = 0.45) {
         return new Promise((resolve) => {
             const img = new Image();
@@ -46,6 +61,7 @@
         const settingsBtn = document.getElementById('settings-btn');
         const closeSettings = document.getElementById('close-settings');
         const compressBtn = document.getElementById('compress-images-btn');
+        const compressInfo = document.getElementById('compress-result-info');
         const exportBtn = document.getElementById('export-btn');
         const importBtn = document.getElementById('import-btn');
         const importFile = document.getElementById('import-file');
@@ -76,13 +92,18 @@
                     window.setGitHubStatus?.('saving');
                     showStatus('Komprimerar bilder...', true);
                     const allPosts = await db.posts.toArray();
+                    let beforeBytes = 0;
+                    let afterBytes = 0;
                     let updatedCount = 0;
 
                     for (const post of allPosts) {
                         if (Array.isArray(post.images) && post.images.length > 0) {
                             const newImgs = [];
                             for (const imgSrc of post.images) {
-                                newImgs.push(await compressDataUrl(imgSrc, 450, 0.45));
+                                beforeBytes += estimateBytesFromDataUrl(imgSrc);
+                                const compressed = await compressDataUrl(imgSrc, 450, 0.45);
+                                afterBytes += estimateBytesFromDataUrl(compressed);
+                                newImgs.push(compressed);
                             }
                             post.images = newImgs;
                             await db.posts.put(post);
@@ -93,7 +114,10 @@
                     if (typeof refreshPosts === 'function') await refreshPosts();
                     window.finishGitHubSaveStatus?.(450);
                     hideStatus();
-                    alert(`Klart! Uppdaterade bilder i ${updatedCount} inlägg.`);
+
+                    const summary = `storlek ${formatMb(beforeBytes)}, nu: ${formatMb(afterBytes)}`;
+                    if (compressInfo) compressInfo.textContent = summary;
+                    alert(`Klart! (${updatedCount} inlägg) — ${summary}`);
                 } catch (err) {
                     hideStatus();
                     window.setGitHubStatus?.('ready');
