@@ -207,80 +207,6 @@ button { padding: 10px 18px; border-radius: var(--radius-sm); border: 1px solid 
 .plan-date-text { font-size: 0.8rem; color: var(--text-secondary); }
 .plan-countdown-display { font-family: monospace; font-size: 0.85rem; font-weight: 700; color: var(--digital-green); background: rgba(52, 211, 153, 0.08); border: 1px solid rgba(52, 211, 153, 0.25); padding: 5px 10px; border-radius: 6px; text-shadow: 0 0 8px rgba(52, 211, 153, 0.4); }
 
-.sober-card {
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-left: 3px solid var(--accent-secondary);
-    border-radius: var(--radius-lg);
-    padding: 16px 18px;
-    margin-bottom: 12px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    transition: background 0.2s;
-    box-shadow: inset 4px 0 12px rgba(192, 132, 252, 0.08);
-}
-.sober-card:hover { background: var(--bg-card-hover); }
-
-.sober-date-badge {
-    background: var(--bg-elevated);
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
-    width: 52px;
-    height: 52px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-.sober-day { font-size: 1.15rem; font-weight: 700; color: var(--text-main); line-height: 1; }
-.sober-mon { font-size: 0.62rem; font-weight: 600; color: var(--accent-secondary); text-transform: uppercase; margin-top: 2px; }
-
-.sober-info {
-    flex-grow: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    min-width: 0;
-    gap: 4px;
-}
-.sober-timer { font-family: monospace; font-size: 0.85rem; font-weight: 600; color: var(--accent-secondary); text-shadow: 0 0 8px rgba(192, 132, 252, 0.3); }
-.sober-title {
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: var(--text-main);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    width: 100%;
-}
-.sober-bottom-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 4px;
-    margin-top: 2px;
-}
-.sober-status-badge {
-    font-size: 0.72rem;
-    background: rgba(192, 132, 252, 0.15);
-    color: var(--accent-secondary);
-    border: 1px solid rgba(192, 132, 252, 0.3);
-    padding: 2px 8px;
-    border-radius: 8px;
-    font-weight: 500;
-}
-
-.sober-right-group { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.sober-action-btn {
-    width: 34px; height: 34px; font-size: 0.8rem; background: rgba(255, 255, 255, 0.04);
-    border: 1px solid var(--border-color); border-radius: 50%; display: inline-flex;
-    align-items: center; justify-content: center; cursor: pointer; color: var(--text-muted);
-}
-.sober-action-btn:hover { color: var(--text-main); background: var(--bg-card-hover); }
-
 .preview-grid, .post-images, .post-thumbnails { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .preview-grid img, .post-images img, .post-thumbnail { width: 68px; height: 68px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border-color); }
 .post-tag { background: rgba(192, 132, 252, 0.15); color: var(--accent-secondary); border: 1px solid rgba(192, 132, 252, 0.3); padding: 3px 9px; border-radius: 6px; font-size: 0.72rem; display: inline-block; margin-right: 6px; margin-top: 8px; }
@@ -294,7 +220,7 @@ button { padding: 10px 18px; border-radius: var(--radius-sm); border: 1px solid 
 .settings-title { color: #c084fc; font-size: 1.3rem; font-weight: 700; margin-bottom: 6px; text-shadow: 0 0 10px rgba(192, 132, 252, 0.4); }
 .settings-subtitle { color: #9ca3af; font-size: 0.85rem; margin-bottom: 20px; }
 .settings-actions { display: flex; flex-direction: column; gap: 10px; }
-.btn-purple { background: `linear-gradient(135deg, #a855f7, #7c3aed)`; color: #fff; border: none; padding: 12px 18px; border-radius: 12px; font-weight: 600; cursor: pointer; width: 100%; box-shadow: 0 4px 15px rgba(168, 85, 247, 0.4); }
+.btn-purple { background: linear-gradient(135deg, #a855f7, #7c3aed); color: #fff; border: none; padding: 12px 18px; border-radius: 12px; font-weight: 600; cursor: pointer; width: 100%; box-shadow: 0 4px 15px rgba(168, 85, 247, 0.4); }
 .btn-dark-outline { background: #1a1628; color: #e5e7eb; border: 1px solid #382b52; padding: 12px 18px; border-radius: 12px; font-weight: 600; cursor: pointer; width: 100%; }
 
 .lightbox { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5, 4, 8, 0.96); z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 16px; }

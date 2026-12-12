@@ -51,6 +51,7 @@
     flex-direction: column;
     justify-content: center;
     min-width: 0;
+    gap: 3px;
 }
 
 .sober-title {
@@ -62,11 +63,39 @@
     text-overflow: ellipsis;
 }
 
-.sober-status-badge {
-    font-size: 0.75rem;
-    color: var(--accent-secondary);
-    font-weight: 500;
+.sober-bottom-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
     margin-top: 2px;
+}
+
+.sober-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(192, 132, 252, 0.3);
+}
+
+.sober-bean-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 11px;
+    height: 11px;
+    color: #d8b4fe;
+}
+
+.sober-status-badge.sober-year-trophy {
+    font-size: 0.85rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.35);
 }
 
 .sober-right-group {
@@ -78,26 +107,36 @@
 
 .sober-timer {
     font-family: monospace;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--digital-green);
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #34d399;
+    text-shadow: 0 0 10px rgba(52, 211, 153, 0.45);
 }
 
-.sober-action-btn {
-    width: 30px;
-    height: 30px;
-    font-size: 0.7rem;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--border-color);
+.sober-card .sober-action-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 0.92rem;
+    background: rgba(52, 211, 153, 0.18);
+    border: 1px solid #34d399;
     border-radius: 50%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    color: var(--text-muted);
+    color: #34d399;
+    box-shadow: 0 0 12px rgba(52, 211, 153, 0.45);
+    transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
 }
 
-.sober-action-btn:hover {
-    color: var(--text-main);
-    background: var(--bg-card-hover);
+.sober-card .sober-action-btn:hover {
+    background: rgba(52, 211, 153, 0.28);
+    color: #a7f3d0;
+}
+
+.sober-card .sober-action-btn.reset-flash {
+    background: rgba(248, 113, 113, 0.28);
+    border-color: #f87171;
+    color: #fca5a5;
+    box-shadow: 0 0 16px rgba(248, 113, 113, 0.75);
 }
