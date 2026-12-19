@@ -30,7 +30,7 @@
         return `${(bytes / 1024).toFixed(0)} KB`;
     }
 
-    async function compressDataUrl(src, maxSize = 450, quality = 0.45) {
+    async function compressDataUrl(src, maxSize = 720, quality = 0.8) {
         return new Promise((resolve) => {
             const img = new Image();
             img.onload = () => {
@@ -67,31 +67,36 @@
         const importFile = document.getElementById('import-file');
 
         if (settingsBtn && settingsModal) {
-            settingsBtn.onclick = () => settingsModal.classList.remove('hidden');
+            settingsBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                settingsModal.classList.remove('hidden');
+            });
         }
 
         if (closeSettings && settingsModal) {
-            closeSettings.onclick = () => settingsModal.classList.add('hidden');
+            closeSettings.addEventListener('click', () => settingsModal.classList.add('hidden'));
         }
 
         if (settingsModal) {
-            settingsModal.onclick = (e) => {
+            settingsModal.addEventListener('click', (e) => {
                 if (e.target === settingsModal) settingsModal.classList.add('hidden');
-            };
+            });
         }
 
         if (compressBtn) {
-            compressBtn.onclick = async () => {
-                if (!window.db || !db.posts) {
+            compressBtn.addEventListener('click', async () => {
+                const database = window.db;
+                if (!database || !database.posts) {
                     alert('Databasen är inte redo.');
                     return;
                 }
-                if (!confirm('Komprimera alla sparade inläggsbilder till max 450px och 0.45 kvalitet?')) return;
+                if (!confirm('Komprimera alla sparade inläggsbilder till max 720px och 0.80 kvalitet?')) return;
 
                 try {
                     window.setGitHubStatus?.('saving');
                     showStatus('Komprimerar bilder...', true);
-                    const allPosts = await db.posts.toArray();
+                    const allPosts = await database.posts.toArray();
                     let beforeBytes = 0;
                     let afterBytes = 0;
                     let updatedCount = 0;
@@ -101,12 +106,12 @@
                             const newImgs = [];
                             for (const imgSrc of post.images) {
                                 beforeBytes += estimateBytesFromDataUrl(imgSrc);
-                                const compressed = await compressDataUrl(imgSrc, 450, 0.45);
+                                const compressed = await compressDataUrl(imgSrc, 720, 0.8);
                                 afterBytes += estimateBytesFromDataUrl(compressed);
                                 newImgs.push(compressed);
                             }
                             post.images = newImgs;
-                            await db.posts.put(post);
+                            await database.posts.put(post);
                             updatedCount++;
                         }
                     }
@@ -124,13 +129,14 @@
                     console.error('Komprimeringsfel:', err);
                     alert('Kunde inte komprimera bilderna.');
                 }
-            };
+            });
         }
 
         if (exportBtn) {
-            exportBtn.onclick = async () => {
+            exportBtn.addEventListener('click', async () => {
                 try {
-                    if (!window.db) {
+                    const database = window.db;
+                    if (!database) {
                         alert('Databasen är inte redo.');
                         return;
                     }
@@ -138,10 +144,10 @@
                     showStatus('Exporterar data...', true);
 
                     const backupData = {
-                        posts: await db.posts.toArray(),
-                        plans: await db.plans.toArray(),
-                        notes: await db.notes.toArray(),
-                        sober: await db.sober.toArray(),
+                        posts: await database.posts.toArray(),
+                        plans: await database.plans.toArray(),
+                        notes: await database.notes.toArray(),
+                        sober: await database.sober.toArray(),
                         exportDate: new Date().toISOString()
                     };
 
@@ -172,13 +178,13 @@
                     console.error('Exportfel:', err);
                     alert('Kunde inte exportera data.');
                 }
-            };
+            });
         }
 
         if (importBtn && importFile) {
-            importBtn.onclick = () => importFile.click();
+            importBtn.addEventListener('click', () => importFile.click());
 
-            importFile.onchange = (e) => {
+            importFile.addEventListener('change', (e) => {
                 const file = e.target.files[0];
                 if (!file) return;
 
@@ -192,18 +198,19 @@
                 const reader = new FileReader();
                 reader.onload = async (event) => {
                     try {
-                        if (!window.db) throw new Error('Databasen hittades inte.');
+                        const database = window.db;
+                        if (!database) throw new Error('Databasen hittades inte.');
 
                         let content = event.target.result;
                         if (content.charCodeAt(0) === 0xFEFF) content = content.slice(1);
 
                         const data = JSON.parse(content);
 
-                        await db.transaction('rw', db.posts, db.plans, db.notes, db.sober, async () => {
-                            if (Array.isArray(data.posts)) await db.posts.bulkPut(data.posts);
-                            if (Array.isArray(data.plans)) await db.plans.bulkPut(data.plans);
-                            if (Array.isArray(data.notes)) await db.notes.bulkPut(data.notes);
-                            if (Array.isArray(data.sober)) await db.sober.bulkPut(data.sober);
+                        await database.transaction('rw', database.posts, database.plans, database.notes, database.sober, async () => {
+                            if (Array.isArray(data.posts)) await database.posts.bulkPut(data.posts);
+                            if (Array.isArray(data.plans)) await database.plans.bulkPut(data.plans);
+                            if (Array.isArray(data.notes)) await database.notes.bulkPut(data.notes);
+                            if (Array.isArray(data.sober)) await database.sober.bulkPut(data.sober);
                         });
 
                         setTimeout(() => {
@@ -224,7 +231,7 @@
                 };
 
                 reader.readAsText(file, 'UTF-8');
-            };
+            });
         }
     }
 

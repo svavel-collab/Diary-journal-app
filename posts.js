@@ -30,6 +30,22 @@ async function loadPostsFromDb() {
 
 window.refreshPosts = loadPostsFromDb;
 
+function restoreFormSection() {
+    const formSection = document.getElementById('form-section');
+    const journalView = document.getElementById('journal-view');
+    const postsContainer = document.getElementById('posts-container');
+    if (formSection && journalView && postsContainer && formSection.parentNode !== journalView) {
+        journalView.insertBefore(formSection, postsContainer);
+    }
+}
+
+function closeJournalForm() {
+    const formSection = document.getElementById('form-section');
+    if (formSection) formSection.classList.add('hidden');
+    restoreFormSection();
+    resetJournalForm();
+}
+
 function setDefaultPostDate() {
     const today = new Date().toISOString().split('T')[0];
     const el = document.getElementById('post-date');
@@ -42,17 +58,17 @@ function sortPosts() {
 
 function setupPostEvents() {
     const cancelBtn = document.getElementById('cancel-btn');
-    if (cancelBtn) cancelBtn.onclick = () => document.getElementById('form-section').classList.add('hidden');
-    
+    if (cancelBtn) cancelBtn.onclick = closeJournalForm;
+
     const form = document.getElementById('journal-form');
     if (form) form.onsubmit = handleSavePost;
-    
+
     const imageInput = document.getElementById('post-images');
     if (imageInput) imageInput.onchange = handleImageUpload;
 
     const closeModal = document.getElementById('close-modal');
     if (closeModal) closeModal.onclick = () => document.getElementById('post-modal').classList.add('hidden');
-    
+
     const deleteModalBtn = document.getElementById('delete-modal-btn');
     if (deleteModalBtn) {
         deleteModalBtn.onclick = () => {
@@ -65,16 +81,16 @@ function setupPostEvents() {
 
     const lbClose = document.getElementById('lightbox-close');
     if (lbClose) lbClose.onclick = () => document.getElementById('lightbox').classList.add('hidden');
-    
+
     const lbPrev = document.getElementById('lightbox-prev');
     if (lbPrev) lbPrev.onclick = () => navigateLightbox(-1);
-    
+
     const lbNext = document.getElementById('lightbox-next');
     if (lbNext) lbNext.onclick = () => navigateLightbox(1);
 
     const searchInput = document.getElementById('search-input');
     if (searchInput) {
-        searchInput.oninput = function() {
+        searchInput.oninput = function () {
             const clearBtn = document.getElementById('clear-search-btn');
             if (clearBtn) clearBtn.classList.toggle('hidden', !this.value);
             renderPosts();
@@ -136,8 +152,7 @@ async function handleSavePost(e) {
         posts = await db.posts.toArray();
         sortPosts();
 
-        document.getElementById('form-section').classList.add('hidden');
-        resetJournalForm();
+        closeJournalForm();
         renderPosts();
         window.finishGitHubSaveStatus?.(450);
     } catch (err) {
@@ -157,6 +172,7 @@ function resetJournalForm() {
 }
 
 function renderPosts() {
+    restoreFormSection();
     const c = document.getElementById('posts-container');
     if (!c) return;
     c.innerHTML = '';
@@ -164,7 +180,7 @@ function renderPosts() {
 
     const searchInput = document.getElementById('search-input');
     const search = searchInput ? searchInput.value.toLowerCase().trim() : '';
-    
+
     const filtered = posts.filter(p => {
         if (search && !p.title.toLowerCase().includes(search) && !p.content.toLowerCase().includes(search) && (!p.tags || !p.tags.some(t => t.toLowerCase().includes(search)))) return false;
         return true;
@@ -178,6 +194,7 @@ function renderPosts() {
     filtered.forEach(p => {
         const card = document.createElement('div');
         card.className = 'post-card';
+        card.dataset.postId = p.id;
         const imgs = p.images || [];
 
         card.innerHTML = `
@@ -216,7 +233,14 @@ window.editPost = id => {
     const p = posts.find(x => x.id === id);
     if (!p) return;
     document.getElementById('post-modal').classList.add('hidden');
-    document.getElementById('form-section').classList.remove('hidden');
+
+    const formSection = document.getElementById('form-section');
+    const cardEl = document.querySelector(`[data-post-id="${CSS.escape(String(id))}"]`);
+    if (formSection && cardEl) {
+        cardEl.after(formSection);
+    }
+
+    formSection.classList.remove('hidden');
     document.getElementById('post-id').value = p.id;
     document.getElementById('post-title').value = p.title;
     document.getElementById('post-date').value = p.date;
@@ -224,9 +248,14 @@ window.editPost = id => {
     document.getElementById('post-content').value = p.content;
     currentImages = p.images ? [...p.images] : [];
     renderImagePreviews();
+
+    formSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 };
 
 async function deletePost(id) {
+    if (document.getElementById('post-id')?.value === id) {
+        closeJournalForm();
+    }
     await db.posts.delete(id);
     posts = await db.posts.toArray();
     sortPosts();

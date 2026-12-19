@@ -1,46 +1,97 @@
-// plans.js
 'use strict';
 
-let plans = [], currentModalPlanId = null;
+let plans = [];
+let currentModalPlanId = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
     setDefaultPlanDateTime();
-    try { plans = await db.plans.toArray(); sortPlans(); renderPlans(); } catch (e) { console.error('Kunde inte ladda planer:', e); }
+    await loadPlansFromDb();
     setupPlanEvents();
     setInterval(renderPlans, 1000);
 });
 
+async function loadPlansFromDb() {
+    const c = document.getElementById('plans-container');
+    try {
+        if (!window.db || !window.db.plans) {
+            if (c) c.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:20px;">Databasen är inte redo.</p>';
+            return;
+        }
+        plans = await window.db.plans.toArray();
+        sortPlans();
+        renderPlans();
+    } catch (e) {
+        console.error('Kunde inte ladda planer:', e);
+        if (c) c.innerHTML = `<p style="text-align:center;color:var(--text-muted);padding:20px;">Fel vid läsning av planer: ${escapeHtml(e.message || e)}</p>`;
+    }
+}
+
+window.refreshPlans = loadPlansFromDb;
+
 function setDefaultPlanDateTime() {
-    const now = new Date(), dateEl = document.getElementById('plan-date'), timeEl = document.getElementById('plan-time');
+    const now = new Date();
+    const dateEl = document.getElementById('plan-date');
+    const timeEl = document.getElementById('plan-time');
     if (dateEl) dateEl.value = now.toISOString().split('T')[0];
     if (timeEl) timeEl.value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 }
 
-function sortPlans() { plans.sort((a, b) => new Date(`${a.date}T${a.time || '00:00'}`) - new Date(`${b.date}T${b.time || '00:00'}`)); }
+function sortPlans() {
+    plans.sort((a, b) => new Date(`${a.date}T${a.time || '00:00'}`) - new Date(`${b.date}T${b.time || '00:00'}`));
+}
 
 function setupPlanEvents() {
     const cancelBtn = document.getElementById('plan-cancel-btn');
-    if (cancelBtn) cancelBtn.onclick = () => { document.getElementById('plan-form-section').classList.add('hidden'); resetPlanForm(); };
+    if (cancelBtn) {
+        cancelBtn.onclick = () => {
+            document.getElementById('plan-form-section').classList.add('hidden');
+            resetPlanForm();
+        };
+    }
+
     const form = document.getElementById('plan-form');
     if (form) form.onsubmit = handleSavePlan;
+
     const closeModal = document.getElementById('close-plan-modal');
     if (closeModal) closeModal.onclick = () => document.getElementById('plan-modal').classList.add('hidden');
+
     const deleteModalBtn = document.getElementById('delete-plan-modal-btn');
-    if (deleteModalBtn) deleteModalBtn.onclick = () => { if (currentModalPlanId && confirm('Radera händelsen?')) { deletePlan(currentModalPlanId); document.getElementById('plan-modal').classList.add('hidden'); } };
+    if (deleteModalBtn) {
+        deleteModalBtn.onclick = () => {
+            if (currentModalPlanId && confirm('Radera händelsen?')) {
+                deletePlan(currentModalPlanId);
+                document.getElementById('plan-modal').classList.add('hidden');
+            }
+        };
+    }
 }
 
 async function handleSavePlan(e) {
     e.preventDefault();
     const id = document.getElementById('plan-id').value || 'plan_' + Date.now();
-    const date = document.getElementById('plan-date').value, time = document.getElementById('plan-time').value;
-    const title = document.getElementById('plan-title').value.trim(), extra = document.getElementById('plan-extra').value.trim();
+    const date = document.getElementById('plan-date').value;
+    const time = document.getElementById('plan-time').value;
+    const title = document.getElementById('plan-title').value.trim();
+    const extra = document.getElementById('plan-extra').value.trim();
+
     if (!date || !time || !title) return alert('Fyll i datum, tid och händelse.');
-    await db.plans.put({ id, date, time, title, extra });
-    plans = await db.plans.toArray();
-    sortPlans();
-    document.getElementById('plan-form-section').classList.add('hidden');
-    resetPlanForm(); renderPlans();
-    if (typeof window.autoSaveToGitHub === 'function') window.autoSaveToGitHub();
+    if (!window.db || !window.db.plans) return alert('Kunde inte spara: databasen är inte redo.');
+
+    window.setGitHubStatus?.('saving');
+    try {
+        await window.db.plans.put({ id, date, time, title, extra });
+        plans = await window.db.plans.toArray();
+        sortPlans();
+        document.getElementById('plan-form-section').classList.add('hidden');
+        resetPlanForm();
+        renderPlans();
+        window.finishGitHubSaveStatus?.(450);
+        if (typeof window.autoSaveToGitHub === 'function') window.autoSaveToGitHub();
+    } catch (err) {
+        console.error('Kunde inte spara händelse:', err);
+        window.setGitHubStatus?.('ready');
+        alert(`Kunde inte spara händelsen: ${err.message || err}`);
+    }
 }
 
 function resetPlanForm() {
@@ -55,7 +106,10 @@ function renderPlans() {
     if (!c) return;
     c.innerHTML = '';
     sortPlans();
-    if (!plans.length) return (c.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:20px;">Inga planerade händelser.</p>');
+    if (!plans.length) {
+        c.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:20px;">Inga planerade händelser.</p>';
+        return;
+    }
     const now = Date.now();
     plans.forEach(p => {
         const item = document.createElement('div');
@@ -63,7 +117,10 @@ function renderPlans() {
         const diff = new Date(`${p.date}T${p.time || '00:00'}`).getTime() - now;
         let countdownText = 'Nu / Utförd';
         if (diff > 0) {
-            const days = Math.floor(diff / 86400000), hrs = Math.floor((diff / 3600000) % 24), mins = Math.floor((diff / 60000) % 60), secs = Math.floor((diff / 1000) % 60);
+            const days = Math.floor(diff / 86400000);
+            const hrs = Math.floor((diff / 3600000) % 24);
+            const mins = Math.floor((diff / 60000) % 60);
+            const secs = Math.floor((diff / 1000) % 60);
             countdownText = days > 0 ? `${days}d ${hrs}h ${mins}m` : `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
         }
         item.innerHTML = `<div class="plan-main-info"><div class="plan-title-text">${escapeHtml(p.title)}</div><div class="plan-date-text">${p.date} kl ${p.time}</div></div><div class="plan-countdown-display">${countdownText}</div>`;
@@ -91,8 +148,18 @@ window.editPlan = id => {
 };
 
 async function deletePlan(id) {
-    await db.plans.delete(id);
-    plans = await db.plans.toArray();
-    sortPlans(); renderPlans();
-    if (typeof window.autoSaveToGitHub === 'function') window.autoSaveToGitHub();
+    if (!window.db || !window.db.plans) return alert('Databasen är inte redo.');
+    window.setGitHubStatus?.('saving');
+    try {
+        await window.db.plans.delete(id);
+        plans = await window.db.plans.toArray();
+        sortPlans();
+        renderPlans();
+        window.finishGitHubSaveStatus?.(450);
+        if (typeof window.autoSaveToGitHub === 'function') window.autoSaveToGitHub();
+    } catch (err) {
+        console.error('Kunde inte radera händelse:', err);
+        window.setGitHubStatus?.('ready');
+        alert(`Kunde inte radera händelsen: ${err.message || err}`);
+    }
 }

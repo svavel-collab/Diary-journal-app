@@ -36,7 +36,7 @@ function compressImage(file) {
                 const canvas = document.createElement('canvas');
                 let width = img.width;
                 let height = img.height;
-                const maxDim = 540;
+                const maxDim = 1080;
 
                 if (width > height && width > maxDim) {
                     height = Math.round((height * maxDim) / width);
@@ -50,7 +50,7 @@ function compressImage(file) {
                 canvas.height = height;
                 const ctx = canvas.getContext('2d');
                 ctx.drawImage(img, 0, 0, width, height);
-                const dataUrl = canvas.toDataURL('image/jpeg', 0.45);
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
                 const beforeMb = (file.size / (1024 * 1024)).toFixed(2);
                 const base64Len = dataUrl.split(',')[1]?.length || 0;
                 const afterBytes = Math.round((base64Len * 3) / 4);

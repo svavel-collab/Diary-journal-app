@@ -5,12 +5,20 @@ let notes = [];
 document.addEventListener('DOMContentLoaded', async () => {
     try {
         await loadNotesFromDb();
-    } catch (e) { console.error('Kunde inte ladda anteckningar:', e); }
+    } catch (e) {
+        console.error('Kunde inte ladda anteckningar:', e);
+    }
     setupNoteEvents();
 });
 
 async function loadNotesFromDb() {
-    if (!window.db || !window.db.notes) return;
+    const c = document.getElementById('notes-container');
+    if (!window.db || !window.db.notes) {
+        if (c) {
+            c.innerHTML = '<p style="text-align:center;color:var(--text-muted);padding:20px;">Databasen är inte redo.</p>';
+        }
+        return;
+    }
     notes = await window.db.notes.toArray();
     sortNotes();
     renderNotes();
@@ -26,7 +34,7 @@ function setupNoteEvents() {
     const navNotes = document.getElementById('nav-notes');
     if (navNotes) {
         navNotes.addEventListener('click', () => {
-            loadNotesFromDb();
+            loadNotesFromDb().catch(e => console.error('Kunde inte ladda anteckningar:', e));
         });
     }
 
@@ -53,22 +61,33 @@ async function handleSaveNote(e) {
     const content = document.getElementById('note-content').value.trim();
 
     if (!title || !content) return alert('Fyll i alla fält.');
+    if (!window.db || !window.db.notes) {
+        return alert('Kunde inte spara: databasen är inte redo.');
+    }
 
     const now = new Date();
     const date = now.toLocaleDateString('sv-SE');
     const time = now.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
 
-    await db.notes.put({ id, title, content, date, time });
-    notes = await db.notes.toArray();
-    sortNotes();
+    window.setGitHubStatus?.('saving');
+    try {
+        await window.db.notes.put({ id, title, content, date, time });
+        notes = await window.db.notes.toArray();
+        sortNotes();
 
-    const formSec = document.getElementById('notes-form-section');
-    if (formSec) {
-        formSec.classList.add('hidden');
-        formSec.classList.remove('fullscreen-editor');
+        const formSec = document.getElementById('notes-form-section');
+        if (formSec) {
+            formSec.classList.add('hidden');
+            formSec.classList.remove('fullscreen-editor');
+        }
+        resetNoteForm();
+        renderNotes();
+        window.finishGitHubSaveStatus?.(450);
+    } catch (err) {
+        console.error('Kunde inte spara anteckning:', err);
+        window.setGitHubStatus?.('ready');
+        alert(`Kunde inte spara anteckningen: ${err.message || err}`);
     }
-    resetNoteForm();
-    renderNotes();
 }
 
 function resetNoteForm() {
@@ -111,10 +130,12 @@ function renderNotes() {
 window.deleteNoteDirect = async function(e, id) {
     e.stopPropagation();
     if (confirm('Radera anteckningen?')) {
-        await db.notes.delete(id);
-        notes = await db.notes.toArray();
+        window.setGitHubStatus?.('saving');
+        await window.db.notes.delete(id);
+        notes = await window.db.notes.toArray();
         sortNotes();
         renderNotes();
+        window.finishGitHubSaveStatus?.(450);
     }
 };
 
