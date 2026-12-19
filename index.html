@@ -16,8 +16,36 @@
 </head>
 <body>
 
+<div id="pin-lock-screen" class="modal-overlay hidden" style="background: rgba(8,8,12,0.98); z-index: 9999;">
+    <div class="modal-content settings-card" style="max-width:320px; text-align:center;">
+        <h2 id="pin-pad-title" class="settings-title">Låst</h2>
+        <p id="pin-pad-subtitle" class="settings-subtitle">Ange din 4-siffriga PIN-kod.</p>
+        <div id="pin-dots" style="display:flex; justify-content:center; gap:12px; margin:14px 0;">
+            <span class="pin-dot" style="width:14px; height:14px; border-radius:50%; border:2px solid #a78bfa;"></span>
+            <span class="pin-dot" style="width:14px; height:14px; border-radius:50%; border:2px solid #a78bfa;"></span>
+            <span class="pin-dot" style="width:14px; height:14px; border-radius:50%; border:2px solid #a78bfa;"></span>
+            <span class="pin-dot" style="width:14px; height:14px; border-radius:50%; border:2px solid #a78bfa;"></span>
+        </div>
+        <div id="pin-keypad" style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:10px;">
+            <button type="button" class="btn-dark-outline pin-key" data-digit="1" style="padding:14px; font-size:1.2rem;">1</button>
+            <button type="button" class="btn-dark-outline pin-key" data-digit="2" style="padding:14px; font-size:1.2rem;">2</button>
+            <button type="button" class="btn-dark-outline pin-key" data-digit="3" style="padding:14px; font-size:1.2rem;">3</button>
+            <button type="button" class="btn-dark-outline pin-key" data-digit="4" style="padding:14px; font-size:1.2rem;">4</button>
+            <button type="button" class="btn-dark-outline pin-key" data-digit="5" style="padding:14px; font-size:1.2rem;">5</button>
+            <button type="button" class="btn-dark-outline pin-key" data-digit="6" style="padding:14px; font-size:1.2rem;">6</button>
+            <button type="button" class="btn-dark-outline pin-key" data-digit="7" style="padding:14px; font-size:1.2rem;">7</button>
+            <button type="button" class="btn-dark-outline pin-key" data-digit="8" style="padding:14px; font-size:1.2rem;">8</button>
+            <button type="button" class="btn-dark-outline pin-key" data-digit="9" style="padding:14px; font-size:1.2rem;">9</button>
+            <button type="button" id="pin-cancel-btn" class="btn-secondary hidden" style="padding:14px; font-size:0.95rem;">Avbryt</button>
+            <div id="pin-spacer"></div>
+            <button type="button" class="btn-dark-outline pin-key" data-digit="0" style="padding:14px; font-size:1.2rem;">0</button>
+            <button type="button" id="pin-back-btn" class="btn-dark-outline" style="padding:14px; font-size:1.1rem;">⌫</button>
+        </div>
+        <p id="pin-lock-error" class="settings-subtitle" style="margin-top:12px; margin-bottom:0; color:#f87171;"></p>
+    </div>
+</div>
+
 <div class="app-container">
-    <!-- Fast 2-radig Header -->
     <header class="app-header">
         <div class="header-row-1">
             <div>
@@ -40,7 +68,6 @@
     </header>
 
     <main>
-        <!-- JOURNAL VYN -->
         <div id="journal-view">
             <div class="search-wrapper">
                 <input type="text" id="search-input" placeholder="🔍 Sök bland inlägg...">
@@ -70,7 +97,6 @@
             <div id="posts-container"></div>
         </div>
 
-        <!-- PLANS VYN -->
         <div id="plan-view" class="hidden">
             <section class="card form-card hidden" id="plan-form-section">
                 <form id="plan-form">
@@ -92,7 +118,6 @@
             <div id="plans-container"></div>
         </div>
 
-        <!-- NOTES VYN -->
         <div id="notes-view" class="hidden">
             <section class="card form-card hidden" id="notes-form-section">
                 <form id="notes-form">
@@ -110,7 +135,6 @@
             <div id="notes-container"></div>
         </div>
 
-        <!-- TRACKER VYN (SOBER) -->
         <div id="sober-view" class="hidden">
             <section class="card form-card hidden" id="sober-form-section">
                 <form id="sober-form">
@@ -130,7 +154,6 @@
     </main>
 </div>
 
-<!-- MODALS & LIGHTBOX -->
 <div id="post-modal" class="modal-overlay hidden">
     <div class="modal-content">
         <div class="modal-header">
@@ -161,7 +184,6 @@
     </div>
 </div>
 
-<!-- SOBER MODAL (UTAN HISTORIK/TIDIGARE NOLLSTÄLLNINGAR) -->
 <div id="sober-modal" class="modal-overlay hidden">
     <div class="modal-content">
         <div class="modal-header">
@@ -183,7 +205,12 @@
     <div class="modal-content settings-card">
         <h2 class="settings-title">Inställningar &amp; Data</h2>
         <p class="settings-subtitle">Exportera eller importera din säkerhetskopia.</p>
+        <label style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; cursor:pointer;">
+            <span>4-siffrig PIN vid start</span>
+            <input type="checkbox" id="pin-toggle" style="width:20px; height:20px;">
+        </label>
         <div class="settings-actions">
+            <button type="button" id="change-pin-btn" class="btn-dark-outline">Byt PIN-kod</button>
             <button type="button" id="compress-images-btn" class="btn-dark-outline">Komprimera alla bilder</button>
             <button type="button" id="export-btn" class="btn-purple">Exportera JSON</button>
             <button type="button" id="import-btn" class="btn-dark-outline">Importera JSON</button>
@@ -208,7 +235,6 @@
     <button type="button" id="lightbox-next" class="lightbox-btn">❯</button>
 </div>
 
-<!-- Skript -->
 <script src="db.js"></script>
 <script src="navigation.js"></script>
 <script src="posts.js"></script>
