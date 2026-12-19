@@ -128,8 +128,8 @@ function renderImagePreviews() {
     c.innerHTML = '';
     currentImages.forEach((src, i) => {
         const w = document.createElement('div');
-        w.style.position = 'relative';
-        w.innerHTML = `<img src="${src}" style="width:76px;height:76px;object-fit:cover;border-radius:10px;"><button type="button" onclick="removePreviewImage(${i})" style="position:absolute;top:-6px;right:-6px;background:#ef4444;color:white;border:none;border-radius:50%;width:20px;height:20px;font-size:10px;cursor:pointer;">✕</button>`;
+        w.className = 'preview-item';
+        w.innerHTML = `<img src="${src}" alt="Förhandsgranskning"><button type="button" class="remove-img-btn" aria-label="Ta bort bild" onclick="removePreviewImage(${i})"><img src="delete-icon.png" alt="Ta bort"></button>`;
         c.appendChild(w);
     });
 }
