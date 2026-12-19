@@ -5,12 +5,59 @@ let currentImages = [];
 let currentModalPostId = null;
 let lightboxImages = [];
 let lightboxIndex = 0;
+const HIDDEN_IMAGES_STORAGE_KEY = 'journal_hidden_images_v1';
 
 document.addEventListener('DOMContentLoaded', async () => {
     setDefaultPostDate();
     await loadPostsFromDb();
     setupPostEvents();
 });
+
+function loadHiddenImageMap() {
+    try {
+        const raw = localStorage.getItem(HIDDEN_IMAGES_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_) {
+        return {};
+    }
+}
+
+function saveHiddenImageMap(map) {
+    try {
+        localStorage.setItem(HIDDEN_IMAGES_STORAGE_KEY, JSON.stringify(map));
+    } catch (_) {}
+}
+
+function isPostImagesHidden(postId) {
+    const map = loadHiddenImageMap();
+    return Boolean(map[String(postId)]);
+}
+
+function getEyeIconSvg() {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c1.7-3.9 6-7 10-7s8.3 3.1 10 7c-1.7 3.9-6 7-10 7s-8.3-3.1-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+}
+
+window.togglePostImages = function (event, postId) {
+    event.preventDefault();
+    event.stopPropagation();
+    const key = String(postId);
+    const map = loadHiddenImageMap();
+    map[key] = !map[key];
+    if (!map[key]) delete map[key];
+    saveHiddenImageMap(map);
+
+    const card = document.querySelector(`[data-post-id="${CSS.escape(key)}"]`);
+    if (!card) return;
+    const hidden = Boolean(map[key]);
+    card.classList.toggle('images-hidden', hidden);
+    const btn = card.querySelector('.secret-eye-btn');
+    if (btn) {
+        btn.blur();
+        btn.setAttribute('aria-pressed', String(hidden));
+        btn.setAttribute('aria-label', hidden ? 'Visa bilder' : 'Dölj bilder');
+    }
+};
 
 async function loadPostsFromDb() {
     const c = document.getElementById('posts-container');
@@ -191,11 +238,17 @@ function renderPosts() {
         return;
     }
 
+    const hiddenMap = loadHiddenImageMap();
+
     filtered.forEach(p => {
         const card = document.createElement('div');
-        card.className = 'post-card';
+        const hasImages = Array.isArray(p.images) && p.images.length > 0;
+        const isHidden = hasImages && Boolean(hiddenMap[String(p.id)]);
+
+        card.className = `post-card${isHidden ? ' images-hidden' : ''}`;
         card.dataset.postId = p.id;
         const imgs = p.images || [];
+        const safeId = String(p.id).replace(/'/g, "\\'");
 
         card.innerHTML = `
             <div class="post-header-row">
@@ -203,8 +256,9 @@ function renderPosts() {
                 <div class="post-date-badge">${p.date}</div>
             </div>
             <div class="post-preview-text">${escapeHtml(p.content)}</div>
-            ${imgs.length ? `<div class="post-images">${imgs.map(img => `<img src="${img}">`).join('')}</div>` : ''}
+            ${imgs.length ? `<div class="post-images">${imgs.map(img => `<div class="post-image-slot"><img src="${img}" alt=""></div>`).join('')}</div>` : ''}
             <div>${p.tags ? p.tags.map(t => `<span class="post-tag">#${escapeHtml(t)}</span>`).join('') : ''}</div>
+            <span role="button" tabindex="0" class="secret-eye-btn" aria-label="${isHidden ? 'Visa bilder' : 'Dölj bilder'}" aria-pressed="${isHidden}" onclick="togglePostImages(event, '${safeId}')">${getEyeIconSvg()}</span>
         `;
         card.onclick = () => openPostModal(p);
         c.appendChild(card);
@@ -215,6 +269,7 @@ function openPostModal(post) {
     currentModalPostId = post.id;
     const imgs = post.images || [];
     const imgsJson = JSON.stringify(imgs).replace(/"/g, '&quot;');
+    const hidden = isPostImagesHidden(post.id);
 
     document.getElementById('modal-content-container').innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
@@ -222,7 +277,7 @@ function openPostModal(post) {
             <span style="font-size:0.85rem;color:var(--text-muted)">${post.date}</span>
         </div>
         <p style="white-space:pre-wrap;color:var(--text-secondary);line-height:1.5;margin-bottom:16px;">${escapeHtml(post.content)}</p>
-        ${imgs.length ? `<div class="post-images">${imgs.map((img, i) => `<img src="${img}" onclick="event.stopPropagation();openLightbox(${imgsJson},${i})">`).join('')}</div>` : ''}
+        ${imgs.length ? `<div class="post-images${hidden ? ' images-hidden' : ''}">${imgs.map((img, i) => `<div class="post-image-slot"><img src="${img}" onclick="event.stopPropagation();openLightbox(${imgsJson},${i})"></div>`).join('')}</div>` : ''}
         <div style="margin-top:10px;">${post.tags ? post.tags.map(t => `<span class="post-tag">#${escapeHtml(t)}</span>`).join('') : ''}</div>
         <div style="margin-top:20px;text-align:right"><button type="button" onclick="editPost('${post.id}')" class="btn-primary">Redigera</button></div>
     `;
@@ -253,6 +308,11 @@ window.editPost = id => {
 };
 
 async function deletePost(id) {
+    const map = loadHiddenImageMap();
+    if (map[String(id)]) {
+        delete map[String(id)];
+        saveHiddenImageMap(map);
+    }
     if (document.getElementById('post-id')?.value === id) {
         closeJournalForm();
     }
