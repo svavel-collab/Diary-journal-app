@@ -1,6 +1,13 @@
 let currentJournalImages = [];
 let activeTagFilter = 'all';
 
+function getLocalDateString(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     updateHeaderDate();
     loadJournalPosts();
@@ -35,7 +42,7 @@ function setupJournalListeners() {
     });
 
     document.getElementById('journal-form').addEventListener('submit', async (e) => {
-        e.preventDefault(); // Stoppar standardformulär-omladdning
+        e.preventDefault();
         const id = document.getElementById('journal-id').value;
         const title = document.getElementById('journal-input-title').value;
         const date = document.getElementById('journal-input-date').value;
@@ -95,8 +102,8 @@ async function loadJournalPosts(searchQuery = '', tagFilter = 'all') {
 
     if (searchQuery) {
         const q = searchQuery.toLowerCase();
-        posts = posts.filter(p => 
-            (p.title && p.title.toLowerCase().includes(q)) || 
+        posts = posts.filter(p =>
+            (p.title && p.title.toLowerCase().includes(q)) ||
             (p.content && p.content.toLowerCase().includes(q)) ||
             (p.tags && p.tags.some(t => t.toLowerCase().includes(q)))
         );
@@ -156,7 +163,7 @@ function openJournalModal(post = null) {
     document.getElementById('journal-id').value = post ? post.id : '';
     document.getElementById('journal-modal-title').textContent = post ? 'Redigera inlägg' : 'Nytt inlägg';
     document.getElementById('journal-input-title').value = post ? post.title : '';
-    document.getElementById('journal-input-date').value = post ? post.date : new Date().toISOString().split('T')[0];
+    document.getElementById('journal-input-date').value = post ? post.date : getLocalDateString();
     document.getElementById('journal-input-tags').value = post && post.tags ? post.tags.join(', ') : '';
     document.getElementById('journal-input-content').value = post ? post.content : '';
     currentJournalImages = post && post.images ? [...post.images] : [];
