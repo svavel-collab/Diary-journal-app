@@ -3,6 +3,7 @@
 (function () {
     const PIN_ENABLED_KEY = 'journal_pin_enabled';
     const PIN_HASH_KEY = 'journal_pin_hash';
+    const HIDDEN_IMAGES_KEY = 'journal_hidden_images_v1';
     const PIN_REGEX = /^\d{4}$/;
 
     let pinBuffer = '';
@@ -104,6 +105,28 @@
 
         document.body.appendChild(toast);
         setTimeout(() => toast.remove(), 1800);
+    }
+
+    function loadHiddenImagesMap() {
+        try {
+            const raw = localStorage.getItem(HIDDEN_IMAGES_KEY);
+            const parsed = raw ? JSON.parse(raw) : {};
+            return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch (_) {
+            return {};
+        }
+    }
+
+    function applyImportedHiddenImages(importedMap) {
+        const next = {};
+        if (importedMap && typeof importedMap === 'object') {
+            Object.entries(importedMap).forEach(([postId, hidden]) => {
+                if (hidden) next[String(postId)] = true;
+            });
+        }
+        try {
+            localStorage.setItem(HIDDEN_IMAGES_KEY, JSON.stringify(next));
+        } catch (_) {}
     }
 
     function estimateBytesFromDataUrl(src) {
@@ -339,6 +362,7 @@
                         plans: await database.plans.toArray(),
                         notes: await database.notes.toArray(),
                         sober: await database.sober.toArray(),
+                        hiddenImages: loadHiddenImagesMap(),
                         exportDate: new Date().toISOString()
                     };
 
@@ -395,6 +419,8 @@
                             if (Array.isArray(data.notes)) await database.notes.bulkPut(data.notes);
                             if (Array.isArray(data.sober)) await database.sober.bulkPut(data.sober);
                         });
+
+                        applyImportedHiddenImages(data.hiddenImages);
 
                         hideStatus();
                         showImportToast('Importen lyckades');
