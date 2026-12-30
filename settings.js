@@ -78,6 +78,34 @@
         if (statusModal) statusModal.classList.add('hidden');
     }
 
+    function showImportToast(message = 'Importen lyckades') {
+        const existing = document.getElementById('import-toast');
+        if (existing) existing.remove();
+
+        const toast = document.createElement('div');
+        toast.id = 'import-toast';
+        toast.textContent = message;
+        Object.assign(toast.style, {
+            position: 'fixed',
+            left: '50%',
+            bottom: '24px',
+            transform: 'translateX(-50%)',
+            background: 'rgba(24, 24, 34, 0.96)',
+            color: '#f4f4f8',
+            border: '1px solid rgba(167, 139, 250, 0.45)',
+            borderRadius: '999px',
+            padding: '8px 16px',
+            fontSize: '0.88rem',
+            fontWeight: '500',
+            zIndex: '10000',
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+            pointerEvents: 'none'
+        });
+
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 1800);
+    }
+
     function estimateBytesFromDataUrl(src) {
         if (!src || typeof src !== 'string') return 0;
         const commaIdx = src.indexOf(',');
@@ -332,10 +360,7 @@
                     a.remove();
                     URL.revokeObjectURL(url);
 
-                    setTimeout(() => {
-                        hideStatus();
-                        alert('Export klar!');
-                    }, 600);
+                    setTimeout(() => hideStatus(), 500);
                 } catch (err) {
                     hideStatus();
                     console.error('Exportfel:', err);
@@ -350,11 +375,6 @@
             importFile.addEventListener('change', (e) => {
                 const file = e.target.files[0];
                 if (!file) return;
-
-                if (!confirm('Detta ersätter eller fyller på din nuvarande databas. Vill du fortsätta?')) {
-                    e.target.value = '';
-                    return;
-                }
 
                 showStatus('Läser in och importerar fil...', true);
 
@@ -376,21 +396,22 @@
                             if (Array.isArray(data.sober)) await database.sober.bulkPut(data.sober);
                         });
 
-                        setTimeout(() => {
-                            hideStatus();
-                            alert('Importen lyckades!');
-                            location.reload();
-                        }, 800);
+                        hideStatus();
+                        showImportToast('Importen lyckades');
+                        setTimeout(() => location.reload(), 900);
                     } catch (err) {
                         hideStatus();
                         console.error('Importfel:', err);
                         alert(`Kunde inte läsa filen: ${err.message}`);
+                    } finally {
+                        e.target.value = '';
                     }
                 };
 
                 reader.onerror = () => {
                     hideStatus();
                     alert('Kunde inte läsa filen från enheten.');
+                    e.target.value = '';
                 };
 
                 reader.readAsText(file, 'UTF-8');
